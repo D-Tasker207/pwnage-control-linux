@@ -8,22 +8,21 @@ import {
 
 import path from 'node:path';
 
-const {
+import {
   APP_NAME,
   APP_ID,
   HUB_URL,
   WINDOW_WIDTH,
   WINDOW_HEIGHT,
   SESSION_PARTITION
-} = require('./config');
+} from './config.js';
 
-import { 
-  registerPermissions,
-  isTrustedOrigin
-} from './permissions';
+import { registerPermissions } from './permissions.js';
+import { isTrustedOrigin } from './security.js';
 
 const isDev = process.argv.includes('--dev');
 
+/** @type {BrowserWindow | null} */
 let mainWindow;
 
 app.setName(APP_NAME);
@@ -34,7 +33,7 @@ function createWindow() {
     SESSION_PARTITION,
   );
 
-  mainWindow = new BrowserWindow({
+  const window = new BrowserWindow({
     title: APP_NAME,
 
     width: WINDOW_WIDTH,
@@ -64,27 +63,29 @@ function createWindow() {
     }
   });
 
-  registerPermissions(appSession, mainWindow);
+  mainWindow = window;
 
-  mainWindow.webContents.on(
+  registerPermissions(appSession, window);
+
+  window.webContents.on(
     'will-navigate',
-    (event, url) => {
-      if (!isTrustedOrigin(url)) {
+    event => {
+      if (!isTrustedOrigin(event.url)) {
         event.preventDefault();
       }
     }
   );
 
-  mainWindow.webContents.on(
+  window.webContents.on(
     'will-redirect',
-    (event, url) => {
-      if (!isTrustedOrigin(url)) {
+    event => {
+      if (!isTrustedOrigin(event.url)) {
         event.preventDefault();
       }
     }
   );
 
-  mainWindow.webContents.setWindowOpenHandler(
+  window.webContents.setWindowOpenHandler(
     ({ url }) => {
       if (isTrustedOrigin(url)) {
         shell.openExternal(url).catch(console.error);
@@ -94,25 +95,25 @@ function createWindow() {
     }
   );
 
-  mainWindow.webContents.on(
+  window.webContents.on(
     'page-title-updated',
     (event) => {
       event.preventDefault();
     }
   );
 
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
+  window.once('ready-to-show', () => {
+    window.show();
   });
 
-  mainWindow.on('closed', () => {
+  window.on('closed', () => {
     mainWindow = null;
   });
 
-  mainWindow.loadURL(HUB_URL).catch(console.error);
+  window.loadURL(HUB_URL).catch(console.error);
 
   if (isDev) {
-    mainWindow.webContents.openDevTools({
+    window.webContents.openDevTools({
       mode: 'detach'
     });
   }
