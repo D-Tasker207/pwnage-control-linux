@@ -1,5 +1,5 @@
 pkgname=pwnage-control
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Unofficial Pwnage device configuration utility"
 arch=('any')

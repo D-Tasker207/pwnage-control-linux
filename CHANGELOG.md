@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.1] - 2026-11-28
+
+### Changed
+
+- Migrated application code from CommonJS to ES modules.
+- Separated hardware permission policy from Electron-specific implementation.
+- Added JSDoc documentation and strict JavaScript type checking.
+
+### Fixed
+
+- Corrected permission request property capitalization.
+- Improved device selection error handling.
+
+### Development
+
+- Added automated unit tests for origin validation and hardware permissions.
+- Pinned GitHub Actions to immutable commit SHAs.
+- Added dependency lockfile enforcement.
+- Added package contents and metadata validation.
+- Added release checksum verification.
+- Improved workflow concurrency and privilege separation.
+- Configured automated GitHub Actions and npm dependency updates.
+
 ## [0.1.0]
 
 ### Added
