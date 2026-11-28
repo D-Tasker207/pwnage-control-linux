@@ -1,5 +1,10 @@
 # Pwnage Control for Linux
 
+![Build](https://github.com/D-Tasker207/pwnage-control-linux/actions/workflows/build.yml/badge.svg)
+![Release](https://img.shields.io/github/v/release/D-Tasker207/pwnage-control-linux)
+![License](https://img.shields.io/github/license/D-Tasker207/pwnage-control-linux)
+![Platform](https://img.shields.io/badge/platform-Linux-blue)
+
 This is an unofficial electron wrapper around the Pwnage Drivers Hub.
 
 ## Development
