@@ -5,7 +5,7 @@ const {
   VENDOR_ID,
 } = require('./config');
 
-function isTrustedOrigin(url) {
+export function isTrustedOrigin(url) {
   try {
     return new URL(url).origin === TRUSTED_ORIGIN;
   } catch {
@@ -17,7 +17,7 @@ function isPwnageDevice(device) {
   return device?.vendorId === VENDOR_ID;
 }
 
-function registerPermissions(session, window) {
+export function registerPermissions(session, window) {
   session.setPermissionCheckHandler(
     (_webContents, permission, requestingOrigin) => {
       return (
@@ -100,9 +100,4 @@ function registerPermissions(session, window) {
       }
     }
   );
-}
-
-export {
-  registerPermissions,
-  isTrustedOrigin,
 }

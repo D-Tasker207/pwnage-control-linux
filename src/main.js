@@ -6,7 +6,7 @@ import {
   session
 } from 'electron';
 
-const path = require('node:path');
+import path from 'node:path';
 
 const {
   APP_NAME,
@@ -46,7 +46,7 @@ function createWindow() {
     backgroundColor: '#181818',
 
     icon: path.join(
-      __dirname,
+      import.meta.dirname,
       '../assets/icon.svg'
     ),
     autoHideMenuBar: true,
