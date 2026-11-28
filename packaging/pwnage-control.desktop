@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Pwnage Control
+GenericName=Mouse Configuration
+Comment=Configure Pwnage gaming peripherals
+Exec=pwnage-control
+Icon=pwnage-control
+Terminal=false
+Type=Application
+Categories=Settings;HardwareSettings;Utility;
+Keywords=Pwnage;Mouse;DPI;Gaming;Firmware;
+StartupNotify=true
+StartupWMClass=pwnage-control

@@ -1,0 +1,119 @@
+---
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Arch Linux package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Validate JavaScript
+        run: |
+          find src -name '*.js' -exec node --check {} \;
+
+      - name: Validate package metadata
+        run: |
+          bash -n PKGBUILD
+          sh -n packaging/pwnage-control
+
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          test "v$VERSION" = "$RELEASE_TAG"
+          grep -Fx "pkgver=$VERSION" PKGBUILD
+
+      - name: Build package
+        run: |
+          mkdir -p dist
+
+          docker run --rm \
+            -v "$PWD:/workspace:ro" \
+            -v "$PWD/dist:/output" \
+            archlinux:base-devel \
+            bash -euxc '
+              pacman -Syu --noconfirm --needed \
+                systemd desktop-file-utils
+
+              useradd -m builder
+
+              mkdir -p /home/builder/project
+              cp -a /workspace/. /home/builder/project/
+
+              chown -R builder:builder /home/builder
+
+              cd /home/builder/project
+
+              udevadm verify packaging/70-pwnage.rules
+
+              desktop-file-validate \
+                packaging/pwnage-control.desktop
+
+              runuser -u builder -- \
+                env BUILDDIR=/home/builder/build \
+                makepkg --nodeps --noconfirm --cleanbuild
+
+              cp ./*.pkg.tar.zst /output/
+            '
+
+      - name: Generate checksums
+        run: |
+          cd dist
+          sha256sum *.pkg.tar.zst > SHA256SUMS
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: pwnage-control-arch
+          path: |
+            dist/*.pkg.tar.zst
+            dist/SHA256SUMS
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download package
+        uses: actions/download-artifact@v8
+        with:
+          name: pwnage-control-arch
+          path: dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            dist/*.pkg.tar.zst \
+            dist/SHA256SUMS \
+            --verify-tag \
+            --title "$RELEASE_TAG" \
+            --generate-notes

@@ -1,0 +1,23 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Build output
+dist/
+build/
+srcdir/
+pkg/
+*.pkg.tar.*
+*.tar.gz
+*.tar.zst
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+
+# System files
+.DS_Store
