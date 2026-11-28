@@ -1,10 +1,10 @@
-const {
+import {
   app,
   BrowserWindow,
   Menu,
   shell,
   session
-} = require('electron');
+} from 'electron';
 
 const path = require('node:path');
 
@@ -17,10 +17,10 @@ const {
   SESSION_PARTITION
 } = require('./config');
 
-const { 
+import { 
   registerPermissions,
   isTrustedOrigin
-} = require('./permissions');
+} from './permissions';
 
 const isDev = process.argv.includes('--dev');
 
