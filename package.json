@@ -3,6 +3,7 @@
   "productName": "Pwnage Control",
   "version": "0.1.0",
   "description": "Unofficial Pwnage device configuration utility for Linux",
+  "type": "module",
   "main": "src/main.js",
   "private": true,
   "license": "MIT",

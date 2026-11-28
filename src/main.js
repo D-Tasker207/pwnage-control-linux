@@ -1,12 +1,12 @@
-const {
+import {
   app,
   BrowserWindow,
   Menu,
   shell,
   session
-} = require('electron');
+} from 'electron';
 
-const path = require('node:path');
+import path from 'node:path';
 
 const {
   APP_NAME,
@@ -17,10 +17,10 @@ const {
   SESSION_PARTITION
 } = require('./config');
 
-const { 
+import { 
   registerPermissions,
   isTrustedOrigin
-} = require('./permissions');
+} from './permissions';
 
 const isDev = process.argv.includes('--dev');
 
@@ -46,7 +46,7 @@ function createWindow() {
     backgroundColor: '#181818',
 
     icon: path.join(
-      __dirname,
+      import.meta.dirname,
       '../assets/icon.svg'
     ),
     autoHideMenuBar: true,

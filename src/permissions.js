@@ -1,11 +1,11 @@
-const { dialog } = require('electron');
+import { dialog } from 'electron';
 
 const {
   TRUSTED_ORIGIN,
   VENDOR_ID,
 } = require('./config');
 
-function isTrustedOrigin(url) {
+export function isTrustedOrigin(url) {
   try {
     return new URL(url).origin === TRUSTED_ORIGIN;
   } catch {
@@ -17,9 +17,9 @@ function isPwnageDevice(device) {
   return device?.vendorId === VENDOR_ID;
 }
 
-function registerPermissions(session, window) {
+export function registerPermissions(session, window) {
   session.setPermissionCheckHandler(
-    (webContents, permission, requestingOrigin) => {
+    (_webContents, permission, requestingOrigin) => {
       return (
         permission === 'hid' &&
         isTrustedOrigin(requestingOrigin)
@@ -28,10 +28,10 @@ function registerPermissions(session, window) {
   );
 
   session.setPermissionRequestHandler(
-    (webContents, permission, callback, details) => {
+    (_webContents, permission, callback, details) => {
       callback(
         permission === 'hid' &&
-        isTrustedOrigin(details.requestingURL)
+        isTrustedOrigin(details.requestingUrl)
       );
     }
   );
@@ -100,9 +100,4 @@ function registerPermissions(session, window) {
       }
     }
   );
-}
-
-module.exports = {
-  registerPermissions,
-  isTrustedOrigin,
 }
