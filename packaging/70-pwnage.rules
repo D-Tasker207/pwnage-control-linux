@@ -1,2 +1,2 @@
 # Pwnage HID devices and firmware bootloaders
-SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3662", MODE=="0660", TAG+="uaccess"
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="3662", MODE="0660", TAG+="uaccess"
