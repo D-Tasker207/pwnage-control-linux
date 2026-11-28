@@ -1,28 +1,25 @@
 import { dialog } from 'electron';
 
-const {
-  TRUSTED_ORIGIN,
-  VENDOR_ID,
-} = require('./config');
+import {
+  isTrustedOrigin,
+  isPwnageDevice,
+  isPermissionAllowed,
+  isDeviceAllowed
+} from './security.js';
 
-export function isTrustedOrigin(url) {
-  try {
-    return new URL(url).origin === TRUSTED_ORIGIN;
-  } catch {
-    return false;
-  }
-}
-
-function isPwnageDevice(device) {
-  return device?.vendorId === VENDOR_ID;
-}
-
+/**
+ * Registers WebHID permission and device selection handlers.
+ *
+ * @param {import('electron').Session} session
+ * @param {import('electron').BrowserWindow} window
+ * @returns {void}
+ */
 export function registerPermissions(session, window) {
   session.setPermissionCheckHandler(
     (_webContents, permission, requestingOrigin) => {
-      return (
-        permission === 'hid' &&
-        isTrustedOrigin(requestingOrigin)
+      return isPermissionAllowed(
+        permission,
+        requestingOrigin
       );
     }
   );
@@ -30,17 +27,19 @@ export function registerPermissions(session, window) {
   session.setPermissionRequestHandler(
     (_webContents, permission, callback, details) => {
       callback(
-        permission === 'hid' &&
-        isTrustedOrigin(details.requestingUrl)
+        isPermissionAllowed(
+          permission,
+          details.requestingUrl
+        )
       );
     }
   );
 
   session.setDevicePermissionHandler((details) => {
-    return (
-      details.deviceType === 'hid' &&
-      isTrustedOrigin(details.origin) &&
-      isPwnageDevice(details.device)
+    return isDeviceAllowed(
+      details.deviceType,
+      details.origin,
+      details.device
     );
   });
 
@@ -49,10 +48,8 @@ export function registerPermissions(session, window) {
     async (event, details, callback) => {
       event.preventDefault();
 
-      const frameUrl = details.frame?.url;
-
-      if (!isTrustedOrigin(frameUrl)) {
-        callback();
+      if (!isTrustedOrigin(details.frame?.url)) {
+        callback('');
         return;
       }
 
@@ -61,7 +58,7 @@ export function registerPermissions(session, window) {
       );
 
       if (devices.length === 0) {
-        callback();
+        callback('');
         return;
       }
 
@@ -83,20 +80,22 @@ export function registerPermissions(session, window) {
                   .toString(16)
                   .padStart(4, '0');
 
-                return `${device.name || device.productName || 'Pwnage Device'} (${pid})`;
+                return `${device.name ||
+                  'Pwnage Device'} (${pid})`;
               }),
               'Cancel'
             ],
             cancelId: devices.length,
-            noLink: true,
+            noLink: true
           }
         );
 
         callback(
-          devices[result.response]?.deviceId
+          devices[result.response]?.deviceId ?? ''
         );
-      } catch {
-        callback();
+      } catch (error) {
+        console.error('Device selection failed:', error);
+        callback('');
       }
     }
   );

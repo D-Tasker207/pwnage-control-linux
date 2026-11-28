@@ -20,7 +20,7 @@ package() {
         "$appdir/package.json"
 
     # Application source
-    for file in main config permissions; do
+    for file in main config permissions security; do
         install -Dm644 "$project/src/$file.js" \
             "$appdir/src/$file.js"
     done
