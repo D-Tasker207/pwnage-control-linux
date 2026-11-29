@@ -1,0 +1,99 @@
+---
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  packages:
+    name: Build release packages
+    uses: ./.github/workflows/build.yml
+    with:
+      run-checks: true
+
+  release:
+    name: Publish release
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    if: startsWith(github.ref, 'refs/tags/v')
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Verify release version
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          ARCH_VERSION=$(sed -n 's/^pkgver=//p' PKGBUILD)
+
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Git tag does not match package.json version"
+            exit 1
+          fi
+
+          if [ "$VERSION" != "$ARCH_VERSION" ]; then
+            echo "PKGBUILD version does not match package.json"
+            exit 1
+          fi
+
+      - name: Download packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Verify Arch package integrity
+        working-directory: release
+        run: |
+          sha256sum -c SHA256SUMS
+          rm SHA256SUMS
+
+      - name: Verify release artifacts
+        shell: bash
+        run: |
+          COUNT=$(find release -maxdepth 1 -type f | wc -l)
+
+          if [ "$COUNT" -ne 7 ]; then
+            echo "Expected 7 packages, found $COUNT"
+            exit 1
+          fi
+
+      - name: Include standalone udev rule
+        run: |
+          cp packaging/70-pwnage.rules release/
+
+      - name: Generate checksums
+        working-directory: release
+        run: sha256sum * > SHA256SUMS
+
+      - name: Verify checksums
+        working-directory: release
+        run: sha256sum -c SHA256SUMS
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" \
+            release/* \
+            --verify-tag \
+            --title "$RELEASE_TAG" \
+            --generate-notes

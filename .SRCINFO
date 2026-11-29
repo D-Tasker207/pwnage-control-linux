@@ -1,6 +1,6 @@
 pkgbase = pwnage-control
 	pkgdesc = Unofficial Pwnage device configuration utility
-	pkgver = 0.1.1
+	pkgver = 0.1.2
 	pkgrel = 1
 	url = https://pwnage.com/pages/drivers-hub
 	arch = any

@@ -1,0 +1,64 @@
+---
+appId: io.github.dtasker207.pwnagecontrol
+productName: Pwnage Control
+executableName: pwnage-control
+
+directories:
+  output: dist
+
+artifactName: pwnage-control-${version}-${os}-${arch}.${ext}
+
+files:
+  - src/**/*
+  - assets/**/*
+  - package.json
+  - LICENSE
+
+asar: true
+npmRebuild: false
+publish: null
+
+linux:
+  icon: assets/icon.svg
+  category: Utility
+  syncDesktopName: true
+  target:
+    - target: deb
+      arch: x64
+    - target: rpm
+      arch: x64
+    - target: AppImage
+      arch: x64
+  extraResources:
+    - from: packaging/70-pwnage.rules
+      to: 70-pwnage.rules
+
+deb:
+  packageName: pwnage-control
+  fpm:
+    - packaging/70-pwnage.rules=/usr/lib/udev/rules.d/70-pwnage.rules
+
+rpm:
+  packageName: pwnage-control
+  fpm:
+    - packaging/70-pwnage.rules=/usr/lib/udev/rules.d/70-pwnage.rules
+
+win:
+  icon: assets/icon.svg
+  target:
+    - target: portable
+      arch: x64
+
+mac:
+  icon: assets/icon.svg
+  category: public.app-category.utilities
+  identity: "-"
+  notarize: false
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+
+dmg:
+  writeUpdateInfo: false
