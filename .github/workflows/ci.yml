@@ -27,7 +27,6 @@ jobs:
         os:
           - ubuntu-24.04
           - windows-latest
-          - macos-15-intel
           - macos-15
 
     steps:
