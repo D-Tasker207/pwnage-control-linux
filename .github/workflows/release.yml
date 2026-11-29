@@ -5,225 +5,24 @@ on:
   push:
     tags:
       - 'v*'
-  pull_request:
-    branches: [master]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+  cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: linux-x64
-            os: ubuntu-24.04
-            args: --linux --x64
-
-          - name: windows-x64
-            os: windows-latest
-            args: --win --x64
-
-          - name: macos-x64
-            os: macos-15-intel
-            args: --mac --x64
-
-          - name: macos-arm64
-            os: macos-15
-            args: --mac --arm64
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
-        with:
-          node-version: '24'
-          package-manager-cache: false
-
-      - name: Install Linux build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y rpm fakeroot
-
-      - name: Install dependencies
-        run: npm ci --no-audit --no-fund
-
-      - name: Run checks
-        run: npm run check
-
-      - name: Build packages
-        run: npm run build -- ${{ matrix.args }}
-
-      - name: Verify Linux packages
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          test -f "$(find dist -maxdepth 1 -name '*.deb' -print -quit)"
-          test -f "$(find dist -maxdepth 1 -name '*.rpm' -print -quit)"
-          test -f "$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)"
-
-          dpkg-deb --contents dist/*.deb |
-            grep '/usr/lib/udev/rules.d/70-pwnage.rules'
-
-          rpm -qlp dist/*.rpm |
-            grep '/usr/lib/udev/rules.d/70-pwnage.rules'
-
-      - name: Upload package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
-        with:
-          name: ${{ matrix.name }}
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
-          path: |
-            dist/*.deb
-            dist/*.rpm
-            dist/*.AppImage
-            dist/*.exe
-            dist/*.dmg
-
-  arch:
-    name: Build (Arch Linux)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
-        with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
-        with:
-          node-version: '24'
-          package-manager-cache: false
-
-      - name: Install development dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
-      - name: Type check
-        run: npm run typecheck
-
-      - name: Run unit tests
-        run: npm test
-
-      - name: Validate package metadata
-        run: |
-          bash -n PKGBUILD
-          sh -n packaging/pwnage-control
-
-      - name: Check release version
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          test "v$VERSION" = "$RELEASE_TAG"
-          grep -Fx "pkgver=$VERSION" PKGBUILD
-
-      - name: Build package
-        run: |
-          mkdir -p dist
-
-          docker run --rm \
-            -v "$PWD:/workspace:ro" \
-            -v "$PWD/dist:/output" \
-            archlinux:base-devel \
-            bash -euxc '
-              pacman -Syu --noconfirm --needed \
-                systemd desktop-file-utils
-
-              useradd -m builder
-
-              mkdir -p /home/builder/project
-
-              cp -a /workspace/PKGBUILD \
-                    /workspace/.SRCINFO \
-                    /workspace/package.json \
-                    /workspace/LICENSE \
-                    /workspace/src \
-                    /workspace/assets \
-                    /workspace/packaging \
-                    /home/builder/project/
-
-              chown -R builder:builder /home/builder
-
-              cd /home/builder/project
-
-              runuser -u builder -- \
-                makepkg --printsrcinfo > /tmp/generated-srcinfo
-
-              diff -u .SRCINFO /tmp/generated-srcinfo
-
-              udevadm verify packaging/70-pwnage.rules
-
-              desktop-file-validate \
-                packaging/pwnage-control.desktop
-
-              runuser -u builder -- \
-                env BUILDDIR=/home/builder/build \
-                makepkg --nodeps --noconfirm --cleanbuild
-
-              cp ./*.pkg.tar.zst /output/
-            '
-      - name: Validate package contents
-        run: |
-          tar --zstd -tf dist/*.pkg.tar.zst > /tmp/package-files
-
-          for file in \
-            usr/bin/pwnage-control \
-            usr/lib/pwnage-control/package.json \
-            usr/lib/pwnage-control/src/main.js \
-            usr/lib/pwnage-control/src/config.js \
-            usr/lib/pwnage-control/src/permissions.js \
-            usr/lib/pwnage-control/src/security.js \
-            usr/lib/pwnage-control/assets/icon.svg \
-            usr/lib/udev/rules.d/70-pwnage.rules \
-            usr/share/applications/pwnage-control.desktop \
-            usr/share/icons/hicolor/scalable/apps/pwnage-control.svg \
-            usr/share/licenses/pwnage-control/LICENSE
-          do
-            grep -Fx "$file" /tmp/package-files
-          done
-
-      - name: Generate checksums
-        run: |
-          cd dist
-          sha256sum *.pkg.tar.zst > SHA256SUMS
-
-      - name: Upload package
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
-        with:
-          name: pwnage-control-arch
-          path: |
-            dist/*.pkg.tar.zst
-            dist/SHA256SUMS
-          if-no-files-found: error
-          retention-days: 14
+  packages:
+    name: Build release packages
+    uses: ./.github/workflows/build.yml
+    with:
+      run-checks: true
 
   release:
-    name: Create release
-    needs: [build, arch]
+    name: Publish release
+    needs: packages
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     if: startsWith(github.ref, 'refs/tags/v')

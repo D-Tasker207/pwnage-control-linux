@@ -6,6 +6,7 @@ on:
     branches: [master]
   pull_request:
     branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -46,3 +47,10 @@ jobs:
 
       - name: Run type checking and tests
         run: npm run check
+
+  packages:
+    name: Build packages
+    needs: check
+    uses: ./.github/workflows/build.yml
+    with:
+      run-checks: false
