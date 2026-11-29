@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.2] - 2026-11-28
+
+### Added
+
+- Experimental Windows and macOS support.
+- DEB, RPM, AppImage, portable Windows and macOS DMG packages.
+- Automated cross-platform release builds.
+
+### Changed
+
+- Development commands now use the locally installed Electron runtime.
+- Separate CI and release workflows.
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed

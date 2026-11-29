@@ -26,7 +26,14 @@ const isDev = process.argv.includes('--dev');
 let mainWindow;
 
 app.setName(APP_NAME);
-app.setDesktopName(`${APP_ID}.desktop`);
+
+if (process.platform === 'linux') {
+  app.setDesktopName(`${APP_ID}.desktop`);
+}
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('io.github.dtasker207.pwnagecontrol');
+}
 
 function createWindow() {
   const appSession = session.fromPartition(
@@ -44,10 +51,12 @@ function createWindow() {
 
     backgroundColor: '#181818',
 
-    icon: path.join(
-      import.meta.dirname,
-      '../assets/icon.svg'
-    ),
+    ...(process.platform === 'linux' && {
+      icon: path.join(
+        import.meta.dirname,
+        '../assets/icon.svg'
+      )
+    }),
     autoHideMenuBar: true,
     show: false,
 

@@ -1,20 +1,16 @@
 ---
-name: Build and Release
+name: Release
 
 on:
   push:
-    branches: [master]
     tags:
       - 'v*'
   pull_request:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
   contents: read
-
-defaults:
-  run:
-    shell: bash
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,8 +18,92 @@ concurrency:
 
 jobs:
   build:
-    name: Build Arch Linux package
-    runs-on: ubuntu-latest
+    name: Build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-24.04
+            args: --linux --x64
+
+          - name: windows-x64
+            os: windows-latest
+            args: --win --x64
+
+          - name: macos-x64
+            os: macos-15-intel
+            args: --mac --x64
+
+          - name: macos-arm64
+            os: macos-15
+            args: --mac --arm64
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm fakeroot
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run checks
+        run: npm run check
+
+      - name: Build packages
+        run: npm run build -- ${{ matrix.args }}
+
+      - name: Verify Linux packages
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f "$(find dist -maxdepth 1 -name '*.deb' -print -quit)"
+          test -f "$(find dist -maxdepth 1 -name '*.rpm' -print -quit)"
+          test -f "$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)"
+
+          dpkg-deb --contents dist/*.deb |
+            grep '/usr/lib/udev/rules.d/70-pwnage.rules'
+
+          rpm -qlp dist/*.rpm |
+            grep '/usr/lib/udev/rules.d/70-pwnage.rules'
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: ${{ matrix.name }}
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+          path: |
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+            dist/*.exe
+            dist/*.dmg
+
+  arch:
+    name: Build (Arch Linux)
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
@@ -106,7 +186,6 @@ jobs:
 
               cp ./*.pkg.tar.zst /output/
             '
-
       - name: Validate package contents
         run: |
           tar --zstd -tf dist/*.pkg.tar.zst > /tmp/package-files
@@ -143,35 +222,79 @@ jobs:
           retention-days: 14
 
   release:
-    name: Publish GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
+    name: Create release
+    needs: [build, arch]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
+    if: startsWith(github.ref, 'refs/tags/v')
 
     permissions:
       contents: write
 
     steps:
-      - name: Download package
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          persist-credentials: false
+
+      - name: Verify release version
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          ARCH_VERSION=$(sed -n 's/^pkgver=//p' PKGBUILD)
+
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Git tag does not match package.json version"
+            exit 1
+          fi
+
+          if [ "$VERSION" != "$ARCH_VERSION" ]; then
+            echo "PKGBUILD version does not match package.json"
+            exit 1
+          fi
+
+      - name: Download packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
         with:
-          name: pwnage-control-arch
-          path: dist
+          path: release
+          merge-multiple: true
 
-      - name: Verify package integrity
-        working-directory: dist
+      - name: Verify Arch package integrity
+        working-directory: release
+        run: |
+          sha256sum -c SHA256SUMS
+          rm SHA256SUMS
+
+      - name: Verify release artifacts
+        shell: bash
+        run: |
+          COUNT=$(find release -maxdepth 1 -type f | wc -l)
+
+          if [ "$COUNT" -ne 7 ]; then
+            echo "Expected 7 packages, found $COUNT"
+            exit 1
+          fi
+
+      - name: Include standalone udev rule
+        run: |
+          cp packaging/70-pwnage.rules release/
+
+      - name: Generate checksums
+        working-directory: release
+        run: sha256sum * > SHA256SUMS
+
+      - name: Verify checksums
+        working-directory: release
         run: sha256sum -c SHA256SUMS
 
-      - name: Publish release
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           gh release create "$RELEASE_TAG" \
-            dist/*.pkg.tar.zst \
-            dist/SHA256SUMS \
+            release/* \
             --verify-tag \
             --title "$RELEASE_TAG" \
             --generate-notes

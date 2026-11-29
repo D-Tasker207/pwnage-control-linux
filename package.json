@@ -1,18 +1,27 @@
 {
-  "name": "pwnage-control-linux",
+  "name": "pwnage-control",
   "productName": "Pwnage Control",
-  "version": "0.1.1",
-  "description": "Unofficial Pwnage device configuration utility for Linux",
+  "version": "0.1.2",
+  "description": "Unofficial cross-platform Pwnage device configuration utility",
+  "homepage": "https://github.com/D-Tasker207/pwnage-control-linux",
+  "author": {
+    "name": "D-Tasker207",
+    "email": "72562945+D-Tasker207@users.noreply.github.com"
+  },
   "type": "module",
   "main": "src/main.js",
   "private": true,
   "license": "MIT",
   "scripts": {
-    "start": "/usr/bin/electron .",
-    "dev": "/usr/bin/electron . --dev",
+    "start": "electron .",
+    "dev": "electron . --dev",
     "typecheck": "tsc --project jsconfig.json",
     "test": "node --test",
-    "check": "npm run typecheck && npm test"
+    "check": "npm run typecheck && npm test",
+    "build": "electron-builder --publish never",
+    "build:linux": "electron-builder --linux --x64 --publish never",
+    "build:win": "electron-builder --win --x64 --publish never",
+    "build:mac": "electron-builder --mac --publish never"
   },
   "engines": {
     "node": ">=24"
@@ -20,6 +29,7 @@
   "devDependencies": {
     "@types/node": "^26.6.11",
     "electron": "^45.5.0",
+    "electron-builder": "26.18.0",
     "typescript": "^7.0.2"
   }
 }
